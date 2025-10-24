@@ -1,0 +1,113 @@
+{
+  "document_info": {
+    "title": "Sample PDF Document",
+    "author": "Split Panel Viewer Team",
+    "created_date": "2024-01-15",
+    "total_pages": 3,
+    "file_size": "245 KB"
+  },
+  "extraction_metadata": {
+    "extracted_at": "2024-01-15T10:30:00Z",
+    "extraction_method": "PyMuPDF",
+    "confidence_score": 0.95,
+    "processing_time_ms": 1250
+  },
+  "pages": [
+    {
+      "page_number": 1,
+      "content": {
+        "title": "Introduction",
+        "paragraphs": [
+          "This is a sample document created to demonstrate the Split Panel Viewer application.",
+          "The viewer allows you to see PDF content on the left and the extracted JSON data on the right."
+        ],
+        "images": [],
+        "tables": []
+      },
+      "metrics": {
+        "word_count": 45,
+        "character_count": 245,
+        "line_count": 12
+      }
+    },
+    {
+      "page_number": 2,
+      "content": {
+        "title": "Features",
+        "paragraphs": [
+          "The application includes many useful features for reviewing extracted data.",
+          "You can navigate through pages, zoom in and out, and search the JSON content."
+        ],
+        "lists": [
+          {
+            "type": "bullet",
+            "items": [
+              "PDF page navigation",
+              "Zoom controls",
+              "JSON tree view",
+              "Search functionality",
+              "Syntax highlighting"
+            ]
+          }
+        ],
+        "images": [
+          {
+            "index": 0,
+            "description": "Screenshot of the application",
+            "position": "center",
+            "size": {
+              "width": 800,
+              "height": 600
+            }
+          }
+        ]
+      },
+      "metrics": {
+        "word_count": 67,
+        "character_count": 389,
+        "line_count": 18
+      }
+    },
+    {
+      "page_number": 3,
+      "content": {
+        "title": "Data Validation",
+        "paragraphs": [
+          "Use this tool to verify the accuracy of your PDF extraction process.",
+          "Compare the visual PDF content with the structured JSON output to ensure quality."
+        ],
+        "tables": [
+          {
+            "index": 0,
+            "title": "Extraction Accuracy Metrics",
+            "headers": ["Metric", "Value", "Target"],
+            "rows": [
+              ["Accuracy", "95%", "90%"],
+              ["Recall", "92%", "85%"],
+              ["Precision", "97%", "90%"]
+            ]
+          }
+        ]
+      },
+      "metrics": {
+        "word_count": 52,
+        "character_count": 298,
+        "line_count": 15
+      }
+    }
+  ],
+  "summary": {
+    "total_words": 164,
+    "total_characters": 932,
+    "total_images": 1,
+    "total_tables": 1,
+    "extraction_issues": [],
+    "validation_status": "passed"
+  },
+  "tags": [
+    "sample",
+    "documentation",
+    "demo",
+    "pdf-extraction"
+  ]
+}
