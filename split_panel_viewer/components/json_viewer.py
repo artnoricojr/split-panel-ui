@@ -118,18 +118,43 @@ class JSONViewer(ttk.Frame):
         text_frame = ttk.Frame(self.notebook)
         self.notebook.add(text_frame, text="Raw JSON")
 
+        # Container for line numbers and text
+        text_container = ttk.Frame(text_frame)
+        text_container.pack(fill=tk.BOTH, expand=True)
+
+        # Line numbers
+        self.line_numbers = tk.Text(text_container,
+                                    width=5,
+                                    padx=3,
+                                    takefocus=0,
+                                    border=0,
+                                    background='#f0f0f0',
+                                    foreground='#666666',
+                                    state='disabled',
+                                    wrap=tk.NONE,
+                                    font=("Courier New", 10))
+        self.line_numbers.pack(side=tk.LEFT, fill=tk.Y)
+
         # Scrollbar for text
-        text_scroll = ttk.Scrollbar(text_frame, orient=tk.VERTICAL)
+        text_scroll = ttk.Scrollbar(text_container, orient=tk.VERTICAL)
         text_scroll.pack(side=tk.RIGHT, fill=tk.Y)
 
-        # Text widget
-        self.text = tk.Text(text_frame,
+        # Text widget with undo enabled
+        self.text = tk.Text(text_container,
                            wrap=tk.NONE,
                            yscrollcommand=text_scroll.set,
-                           font=("Courier New", 10))
+                           font=("Courier New", 10),
+                           undo=True,
+                           maxundo=-1)
         self.text.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
 
-        text_scroll.config(command=self.text.yview)
+        text_scroll.config(command=self._on_text_scroll)
+
+        # Sync line numbers on scroll and content change
+        self.text.bind('<KeyRelease>', self._update_line_numbers)
+        self.text.bind('<MouseWheel>', self._update_line_numbers)
+        self.text.bind('<Button-4>', self._update_line_numbers)  # Linux scroll up
+        self.text.bind('<Button-5>', self._update_line_numbers)  # Linux scroll down
 
         # Configure text tags for syntax highlighting
         self.text.tag_configure("key", foreground="#0066CC")
@@ -145,6 +170,19 @@ class JSONViewer(ttk.Frame):
         # Keyboard shortcuts
         self.text.bind('<Control-s>', lambda e: self._save())
         self.text.bind('<Control-S>', lambda e: self._save())
+
+        # Undo/Redo shortcuts
+        self.text.bind('<Control-z>', lambda e: self._undo())
+        self.text.bind('<Control-Z>', lambda e: self._undo())
+        self.text.bind('<Control-y>', lambda e: self._redo())
+        self.text.bind('<Control-Y>', lambda e: self._redo())
+        self.text.bind('<Control-Shift-Z>', lambda e: self._redo())
+
+        # Search/Replace shortcuts
+        self.text.bind('<Control-f>', lambda e: self._show_search_replace())
+        self.text.bind('<Control-F>', lambda e: self._show_search_replace())
+        self.text.bind('<Control-h>', lambda e: self._show_search_replace(replace=True))
+        self.text.bind('<Control-H>', lambda e: self._show_search_replace(replace=True))
 
         # Table view tab
         table_frame = ttk.Frame(self.notebook)
@@ -286,6 +324,9 @@ class JSONViewer(ttk.Frame):
 
         # Reset modified flag after initial population
         self.text.edit_modified(False)
+
+        # Update line numbers
+        self._update_line_numbers()
 
     def _apply_syntax_highlighting(self):
         """Apply basic syntax highlighting to JSON text."""
@@ -888,6 +929,231 @@ class JSONViewer(ttk.Frame):
         except Exception as e:
             messagebox.showerror("JSON Export Error", f"Failed to export JSON: {str(e)}")
             return None
+
+    def _update_line_numbers(self, event=None):
+        """Update line numbers in the line number widget."""
+        # Get the total number of lines
+        line_count = int(self.text.index('end-1c').split('.')[0])
+
+        # Generate line numbers
+        line_numbers_text = "\n".join(str(i) for i in range(1, line_count + 1))
+
+        # Update line numbers widget
+        self.line_numbers.config(state='normal')
+        self.line_numbers.delete(1.0, tk.END)
+        self.line_numbers.insert(1.0, line_numbers_text)
+        self.line_numbers.config(state='disabled')
+
+    def _on_text_scroll(self, *args):
+        """Sync scrolling between text and line numbers."""
+        self.text.yview(*args)
+        self.line_numbers.yview(*args)
+
+    def _undo(self):
+        """Undo last change in text editor."""
+        try:
+            self.text.edit_undo()
+        except tk.TclError:
+            # Nothing to undo
+            pass
+        return "break"  # Prevent default behavior
+
+    def _redo(self):
+        """Redo last undone change in text editor."""
+        try:
+            self.text.edit_redo()
+        except tk.TclError:
+            # Nothing to redo
+            pass
+        return "break"  # Prevent default behavior
+
+    def _show_search_replace(self, replace=False):
+        """Show search/replace dialog."""
+        # Create search/replace window
+        search_window = tk.Toplevel(self)
+        search_window.title("Replace" if replace else "Find")
+        search_window.geometry("450x250" if replace else "450x180")
+        search_window.resizable(False, False)
+
+        # Make it modal
+        search_window.transient(self.winfo_toplevel())
+        search_window.grab_set()
+
+        # Search frame
+        search_frame = ttk.Frame(search_window, padding=10)
+        search_frame.pack(fill=tk.BOTH, expand=True)
+
+        # Find label and entry
+        ttk.Label(search_frame, text="Find:").grid(row=0, column=0, sticky=tk.W, pady=5)
+        find_var = tk.StringVar()
+        find_entry = ttk.Entry(search_frame, textvariable=find_var, width=40)
+        find_entry.grid(row=0, column=1, columnspan=2, sticky=tk.EW, pady=5, padx=5)
+        find_entry.focus_set()
+
+        # Replace label and entry (only if replace mode)
+        if replace:
+            ttk.Label(search_frame, text="Replace:").grid(row=1, column=0, sticky=tk.W, pady=5)
+            replace_var = tk.StringVar()
+            replace_entry = ttk.Entry(search_frame, textvariable=replace_var, width=40)
+            replace_entry.grid(row=1, column=1, columnspan=2, sticky=tk.EW, pady=5, padx=5)
+
+        # Options frame
+        options_frame = ttk.Frame(search_frame)
+        options_frame.grid(row=2 if replace else 1, column=0, columnspan=3, sticky=tk.W, pady=10)
+
+        case_sensitive_var = tk.BooleanVar()
+        ttk.Checkbutton(options_frame, text="Match case",
+                       variable=case_sensitive_var).pack(side=tk.LEFT, padx=5)
+
+        whole_word_var = tk.BooleanVar()
+        ttk.Checkbutton(options_frame, text="Whole word",
+                       variable=whole_word_var).pack(side=tk.LEFT, padx=5)
+
+        # Status label
+        status_label = ttk.Label(search_frame, text="", foreground="blue")
+        status_label.grid(row=3 if replace else 2, column=0, columnspan=3, sticky=tk.W, pady=5)
+
+        # Store search position
+        self.search_pos = "1.0"
+
+        def find_next():
+            """Find next occurrence."""
+            search_term = find_var.get()
+            if not search_term:
+                status_label.config(text="Please enter search term", foreground="red")
+                return
+
+            # Remove previous highlights
+            self.text.tag_remove("search_highlight", "1.0", tk.END)
+
+            # Search options
+            nocase = 0 if case_sensitive_var.get() else 1
+
+            # Find next match
+            pos = self.text.search(search_term, self.search_pos, tk.END, nocase=nocase)
+
+            if pos:
+                # Highlight match
+                end_pos = f"{pos}+{len(search_term)}c"
+                self.text.tag_add("search_highlight", pos, end_pos)
+                self.text.see(pos)
+
+                # Move search position forward
+                self.search_pos = end_pos
+
+                status_label.config(text=f"Found at {pos}", foreground="green")
+            else:
+                # Wrap around to beginning
+                self.search_pos = "1.0"
+                pos = self.text.search(search_term, self.search_pos, tk.END, nocase=nocase)
+
+                if pos:
+                    end_pos = f"{pos}+{len(search_term)}c"
+                    self.text.tag_add("search_highlight", pos, end_pos)
+                    self.text.see(pos)
+                    self.search_pos = end_pos
+                    status_label.config(text=f"Found at {pos} (wrapped)", foreground="green")
+                else:
+                    status_label.config(text="Not found", foreground="red")
+
+        def replace_current():
+            """Replace current selection."""
+            if not replace:
+                return
+
+            search_term = find_var.get()
+            replace_term = replace_var.get()
+
+            if not search_term:
+                status_label.config(text="Please enter search term", foreground="red")
+                return
+
+            # Check if there's a current selection matching search term
+            try:
+                selection = self.text.get(tk.SEL_FIRST, tk.SEL_LAST)
+                if selection == search_term or (not case_sensitive_var.get() and
+                                               selection.lower() == search_term.lower()):
+                    # Replace selection
+                    self.text.delete(tk.SEL_FIRST, tk.SEL_LAST)
+                    self.text.insert(tk.INSERT, replace_term)
+                    status_label.config(text="Replaced", foreground="green")
+
+                    # Mark as modified
+                    if not self.has_unsaved_changes:
+                        self.has_unsaved_changes = True
+                        self._update_ui_state()
+
+                    # Find next
+                    find_next()
+                else:
+                    # Find first occurrence
+                    find_next()
+            except tk.TclError:
+                # No selection, find first
+                find_next()
+
+        def replace_all():
+            """Replace all occurrences."""
+            if not replace:
+                return
+
+            search_term = find_var.get()
+            replace_term = replace_var.get()
+
+            if not search_term:
+                status_label.config(text="Please enter search term", foreground="red")
+                return
+
+            # Get all text
+            content = self.text.get("1.0", tk.END)
+
+            # Count and replace
+            if case_sensitive_var.get():
+                count = content.count(search_term)
+                new_content = content.replace(search_term, replace_term)
+            else:
+                import re
+                pattern = re.compile(re.escape(search_term), re.IGNORECASE)
+                count = len(pattern.findall(content))
+                new_content = pattern.sub(replace_term, content)
+
+            if count > 0:
+                # Replace content
+                self.text.delete("1.0", tk.END)
+                self.text.insert("1.0", new_content)
+
+                # Reapply syntax highlighting
+                self._apply_syntax_highlighting()
+
+                # Mark as modified
+                if not self.has_unsaved_changes:
+                    self.has_unsaved_changes = True
+                    self._update_ui_state()
+
+                status_label.config(text=f"Replaced {count} occurrence(s)", foreground="green")
+            else:
+                status_label.config(text="Not found", foreground="red")
+
+        # Buttons frame
+        button_frame = ttk.Frame(search_frame)
+        button_frame.grid(row=4 if replace else 3, column=0, columnspan=3, pady=10)
+
+        ttk.Button(button_frame, text="Find Next",
+                  command=find_next).pack(side=tk.LEFT, padx=5)
+
+        if replace:
+            ttk.Button(button_frame, text="Replace",
+                      command=replace_current).pack(side=tk.LEFT, padx=5)
+            ttk.Button(button_frame, text="Replace All",
+                      command=replace_all).pack(side=tk.LEFT, padx=5)
+
+        ttk.Button(button_frame, text="Close",
+                  command=search_window.destroy).pack(side=tk.LEFT, padx=5)
+
+        # Bind Enter key
+        find_entry.bind('<Return>', lambda e: find_next())
+        if replace:
+            replace_entry.bind('<Return>', lambda e: replace_current())
 
     def clear(self):
         """Clear the current JSON data."""

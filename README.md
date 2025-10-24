@@ -12,10 +12,15 @@ A modular Python package that provides a split-screen interface for viewing PDF 
   - Smooth rendering using PyMuPDF
 - **JSON Viewer**:
   - Tree view for hierarchical navigation
-  - Raw JSON view with syntax highlighting
-  - **Table view** for spreadsheet-like editing (NEW!)
+  - Raw JSON view with syntax highlighting and **line numbers** (NEW!)
+  - **Table view** for spreadsheet-like editing
   - Search functionality
   - Expandable/collapsible nodes
+  - **Advanced text editor** with:
+    - **Line numbers** display
+    - **Undo/Redo** support (unlimited)
+    - **Find and Replace** dialog
+    - Case-sensitive and whole-word search options
   - **Edit mode** for modifying JSON data
   - **Double-click cells** to edit in table view
   - **Real-time sync** between table and JSON views
@@ -92,12 +97,19 @@ app.run()
 
 ## Keyboard Shortcuts
 
+### File Operations
 - `Ctrl+P` - Open PDF file
 - `Ctrl+J` - Open JSON file
 - `Ctrl+B` - Open both files (with auto-detection)
 - `Ctrl+L` - Clear all loaded files
 - `Ctrl+S` - Save JSON changes (when in edit mode)
 - `Ctrl+Q` - Quit application
+
+### Text Editor (Raw JSON View)
+- `Ctrl+Z` - Undo
+- `Ctrl+Y` or `Ctrl+Shift+Z` - Redo
+- `Ctrl+F` - Find
+- `Ctrl+H` - Find and Replace
 
 ## Package Structure
 

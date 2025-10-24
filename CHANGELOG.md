@@ -2,6 +2,122 @@
 
 All notable changes to the Split Panel Viewer project will be documented in this file.
 
+## [0.4.0] - 2024-01-15
+
+### Added - Advanced Text Editor Features
+
+#### Line Numbers
+- **Line number display** on left side of Raw JSON editor
+  - Always visible, no toggle needed
+  - Automatically updates as you type
+  - Synchronized scrolling with text
+  - Read-only (can't accidentally edit)
+  - Distinct gray background styling
+
+#### Undo / Redo
+- **Unlimited undo/redo** functionality
+  - `Ctrl+Z` to undo changes
+  - `Ctrl+Y` or `Ctrl+Shift+Z` to redo
+  - Unlimited undo stack (memory permitting)
+  - Session-based (clears on new file load)
+  - Works with all editing operations
+
+#### Find and Replace
+- **Find dialog** (`Ctrl+F`)
+  - Search for text in JSON editor
+  - Case-sensitive option
+  - Whole word matching option
+  - Incremental search from cursor
+  - Automatic wrap-around
+  - Yellow highlighting of matches
+  - Status messages showing position
+
+- **Replace dialog** (`Ctrl+H`)
+  - Replace single occurrence
+  - Replace all occurrences
+  - Same search options as Find
+  - Shows replacement count
+  - Undo support for replacements
+  - Automatic syntax highlighting refresh
+
+### Changed
+
+#### Text Widget Enhancement
+- Enabled `undo=True` parameter
+- Set `maxundo=-1` for unlimited undo
+- Added line number Text widget
+- Modified scroll handling to sync line numbers
+- Added event bindings for line number updates
+
+#### User Interface
+- Line numbers widget added to text container
+- Modified text frame layout
+- Added scroll synchronization between text and line numbers
+
+#### Keyboard Shortcuts (New)
+- `Ctrl+Z` - Undo
+- `Ctrl+Y` - Redo
+- `Ctrl+Shift+Z` - Redo (alternative)
+- `Ctrl+F` - Open Find dialog
+- `Ctrl+H` - Open Replace dialog
+
+### Documentation
+
+#### New Files
+- **TEXT_EDITOR_GUIDE.md** (13KB): Complete guide to editor features
+  - Line numbers explanation
+  - Undo/Redo workflows
+  - Find dialog usage
+  - Replace dialog usage
+  - Keyboard shortcuts
+  - Examples and best practices
+
+#### Updated Files
+- **README.md**: Added editor features to feature list
+- **setup.py**: Version bumped to 0.4.0
+- **__init__.py**: Version bumped to 0.4.0
+
+### Code Statistics
+
+- **JSON Viewer**: 1157 lines (from 928, +229 lines)
+- **New methods**: 3
+  - `_update_line_numbers()`: Update line number display
+  - `_on_text_scroll()`: Sync scrolling
+  - `_undo()`: Undo operation
+  - `_redo()`: Redo operation
+  - `_show_search_replace()`: Find/Replace dialog
+- **Enhanced methods**: 1
+  - `_populate_text()`: Now updates line numbers
+
+### Technical Details
+
+#### Line Numbers Implementation
+```
+Text Container
+├── Line Numbers Widget (width=5, read-only)
+├── Main Text Widget (editable)
+└── Scrollbar (controls both)
+```
+
+#### Scroll Synchronization
+- Custom `_on_text_scroll()` method
+- Scrollbar commands both text widgets
+- Line numbers yview synced with main text
+- Mouse wheel events update line numbers
+
+#### Undo/Redo Stack
+- Built-in tkinter Text widget undo
+- Configured with unlimited stack
+- Separate from save/load operations
+- Clears on file reload
+
+#### Find/Replace Dialog
+- Modal Toplevel window
+- Independent search state tracking
+- Pattern matching with tkinter search
+- Case-insensitive regex for Replace All
+- Automatic highlighting and scrolling
+
 ## [0.3.0] - 2024-01-15
 
 ### Added - Table View & CSV Export
