@@ -13,9 +13,13 @@ A modular Python package that provides a split-screen interface for viewing PDF 
 - **JSON Viewer**:
   - Tree view for hierarchical navigation
   - Raw JSON view with syntax highlighting
+  - **Table view** for spreadsheet-like editing (NEW!)
   - Search functionality
   - Expandable/collapsible nodes
   - **Edit mode** for modifying JSON data
+  - **Double-click cells** to edit in table view
+  - **Real-time sync** between table and JSON views
+  - **Auto-CSV export** when saving
   - **Auto-backup** before saving changes
   - JSON validation before saving
   - Save and Save As functionality

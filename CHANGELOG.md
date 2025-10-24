@@ -2,6 +2,156 @@
 
 All notable changes to the Split Panel Viewer project will be documented in this file.
 
+## [0.3.0] - 2024-01-15
+
+### Added - Table View & CSV Export
+
+#### Core Functionality
+- **Table View**: New spreadsheet-like view for editing JSON data
+  - Radio button to switch to Table View
+  - Third tab in notebook widget
+  - Uses ttk.Treeview for grid display
+  - Row numbers displayed in first column
+
+#### Editing Features
+- **Cell Editing**: Double-click cells to edit values
+  - Entry widget overlays cell for editing
+  - Press Enter to save, Escape to cancel
+  - Only works when Edit mode is enabled
+  - Real-time validation and updates
+
+- **Real-Time Synchronization**:
+  - Table edits immediately update JSON data
+  - Tree View automatically refreshed
+  - Raw JSON View automatically refreshed
+  - DataFrame and JSON stay in sync
+
+#### Data Conversion
+- **JSON to DataFrame**:
+  - Automatic conversion when JSON loaded
+  - Handles lists of objects (most common)
+  - Handles dictionaries with arrays
+  - Handles single objects
+  - Nested objects converted to JSON strings
+  - All data treated as strings (no type conversion)
+
+- **DataFrame to JSON**:
+  - Updates JSON from table edits
+  - Preserves original JSON structure
+  - Parses JSON strings back to objects
+  - Maintains data integrity
+
+#### File Export
+- **Automatic CSV Export**:
+  - CSV file created when saving JSON
+  - Same filename as JSON with .csv extension
+  - UTF-8 encoding
+  - All values exported as strings
+  - Overwrites previous CSV on each save
+
+- **JSON Export**:
+  - Updated JSON saved to original file
+  - Automatic backup created first
+  - Validates JSON before saving
+  - Preserves structure and formatting
+
+#### New Methods Added
+- `_json_to_dataframe()`: Convert JSON to pandas DataFrame
+- `_populate_table()`: Display DataFrame in table widget
+- `_on_table_double_click()`: Handle cell edit initiation
+- `_finish_cell_edit()`: Save cell changes
+- `_cancel_cell_edit()`: Cancel editing
+- `_update_json_from_dataframe()`: Sync DataFrame to JSON
+- `_export_to_csv()`: Export DataFrame to CSV file
+- `_export_json_from_dataframe()`: Export DataFrame to JSON
+
+### Changed
+
+#### Dependencies
+- **Added pandas** (>=2.0.0) for DataFrame functionality
+- Updated requirements.txt
+- Updated setup.py install_requires
+
+#### User Interface
+- Added "Table View" radio button to view selector
+- Added third tab to notebook for table display
+- Table view integrated with edit mode system
+- Save confirmation shows CSV export path
+
+#### JSON Viewer Component
+- Extended from 595 to 929 lines (+334 lines)
+- New instance variables: `dataframe`, `table_data_source`
+- Enhanced `load_json()` to populate table
+- Enhanced `_save()` to export CSV
+- Enhanced `clear()` to clear table
+- Modified `_switch_view()` to handle three views
+
+### File Management
+
+#### Save Behavior (Updated)
+When saving after table edits:
+1. Create backup: `filename_backup_TIMESTAMP.json`
+2. Save JSON: `filename.json` (updated)
+3. Export CSV: `filename.csv` (created/overwritten)
+
+Example:
+```
+Before: data.json
+After:  data.json (updated)
+        data.csv (new)
+        data_backup_20240115_143022.json (new)
+```
+
+### Documentation
+
+#### New Files
+- **TABLE_VIEW_GUIDE.md** (10KB): Comprehensive table view guide
+  - JSON to table conversion rules
+  - Cell editing workflow
+  - CSV export behavior
+  - Data type handling
+  - Real-time sync explanation
+  - Limitations and best practices
+
+#### Updated Files
+- **README.md**: Added table view features
+- **requirements.txt**: Added pandas dependency
+- **setup.py**: Added pandas, bumped version to 0.3.0
+- **__init__.py**: Updated version to 0.3.0
+
+### Limitations
+
+The following limitations apply to Table View:
+- Cannot add or delete rows
+- Cannot add or delete columns
+- Cannot load CSV files directly
+- All data treated as strings (no automatic type conversion)
+- Table structure determined by JSON structure
+
+### Technical Details
+
+#### Data Flow
+```
+JSON → pandas DataFrame → Table Widget
+          ↓ (on edit)
+    JSON ← DataFrame ← Cell Edit
+          ↓ (on save)
+    JSON File + CSV File
+```
+
+#### String-Based Storage
+- All DataFrame values stored as strings
+- Nested objects/arrays stored as JSON strings
+- On export, JSON strings parsed back to objects
+- CSV export maintains string format
+
+### Code Statistics
+
+- **JSON Viewer**: 929 lines (from 595, +334 lines)
+- **New methods**: 8 methods for table functionality
+- **New dependencies**: 1 (pandas)
+- **New documentation**: 1 file (TABLE_VIEW_GUIDE.md)
+
 ## [0.2.0] - 2024-01-15
 
 ### Added - JSON Editing Features

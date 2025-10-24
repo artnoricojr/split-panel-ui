@@ -1,3 +1,4 @@
 # Core dependencies
 PyMuPDF>=1.23.0        # PDF rendering (fitz)
 Pillow>=10.0.0         # Image handling
+pandas>=2.0.0          # Data manipulation and CSV export

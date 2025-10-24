@@ -11,7 +11,7 @@ long_description = readme_file.read_text(encoding="utf-8") if readme_file.exists
 
 setup(
     name="split-panel-viewer",
-    version="0.2.0",
+    version="0.3.0",
     author="Your Name",
     author_email="your.email@example.com",
     description="A modular split-screen viewer for PDF and JSON files",
@@ -35,6 +35,7 @@ setup(
     install_requires=[
         "PyMuPDF>=1.23.0",
         "Pillow>=10.0.0",
+        "pandas>=2.0.0",
     ],
     entry_points={
         "console_scripts": [

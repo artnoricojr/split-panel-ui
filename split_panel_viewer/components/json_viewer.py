@@ -1,5 +1,5 @@
 """
-JSON Viewer Component - Displays JSON files in a tree/text view with editing capabilities.
+JSON Viewer Component - Displays JSON files in tree/text/table views with editing capabilities.
 """
 
 import tkinter as tk
@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 from datetime import datetime
 import shutil
+import pandas as pd
 
 
 class JSONViewer(ttk.Frame):
@@ -27,6 +28,8 @@ class JSONViewer(ttk.Frame):
         self.file_path = None
         self.has_unsaved_changes = False
         self.edit_mode = False
+        self.dataframe = None  # Pandas DataFrame for table view
+        self.table_data_source = None  # Track which JSON path is being displayed
 
         self._setup_ui()
 
@@ -53,6 +56,8 @@ class JSONViewer(ttk.Frame):
                        value="tree", command=self._switch_view).pack(side=tk.LEFT, padx=5)
         ttk.Radiobutton(control_frame, text="Raw JSON", variable=self.view_mode,
                        value="text", command=self._switch_view).pack(side=tk.LEFT, padx=5)
+        ttk.Radiobutton(control_frame, text="Table View", variable=self.view_mode,
+                       value="table", command=self._switch_view).pack(side=tk.LEFT, padx=5)
 
         # Search functionality
         ttk.Separator(control_frame, orient=tk.VERTICAL).pack(side=tk.LEFT, padx=10, fill=tk.Y)
@@ -141,6 +146,37 @@ class JSONViewer(ttk.Frame):
         self.text.bind('<Control-s>', lambda e: self._save())
         self.text.bind('<Control-S>', lambda e: self._save())
 
+        # Table view tab
+        table_frame = ttk.Frame(self.notebook)
+        self.notebook.add(table_frame, text="Table View")
+
+        # Scrollbars for table
+        table_scroll_y = ttk.Scrollbar(table_frame, orient=tk.VERTICAL)
+        table_scroll_y.pack(side=tk.RIGHT, fill=tk.Y)
+
+        table_scroll_x = ttk.Scrollbar(table_frame, orient=tk.HORIZONTAL)
+        table_scroll_x.pack(side=tk.BOTTOM, fill=tk.X)
+
+        # Table widget (using Treeview for editable grid)
+        self.table = ttk.Treeview(table_frame,
+                                  yscrollcommand=table_scroll_y.set,
+                                  xscrollcommand=table_scroll_x.set,
+                                  show="tree headings")
+
+        self.table.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+
+        table_scroll_y.config(command=self.table.yview)
+        table_scroll_x.config(command=self.table.xview)
+
+        # Setup for cell editing in table
+        self.table.bind('<Double-Button-1>', self._on_table_double_click)
+
+        # Entry widget for editing cells (hidden by default)
+        self.edit_entry = tk.Entry(self.table)
+        self.edit_entry.bind('<Return>', self._finish_cell_edit)
+        self.edit_entry.bind('<Escape>', self._cancel_cell_edit)
+        self.edit_entry.bind('<FocusOut>', self._finish_cell_edit)
+
         # Set default view
         self.notebook.select(0)
 
@@ -169,6 +205,8 @@ class JSONViewer(ttk.Frame):
             # Update displays
             self._populate_tree()
             self._populate_text()
+            self._json_to_dataframe()  # Convert JSON to DataFrame
+            self._populate_table()      # Populate table view
 
             # Reset edit mode and unsaved changes
             self.has_unsaved_changes = False
@@ -286,11 +324,14 @@ class JSONViewer(ttk.Frame):
             self.text.tag_add("null", start_idx, end_idx)
 
     def _switch_view(self):
-        """Switch between tree and text views."""
-        if self.view_mode.get() == "tree":
+        """Switch between tree, text, and table views."""
+        view = self.view_mode.get()
+        if view == "tree":
             self.notebook.select(0)
-        else:
+        elif view == "text":
             self.notebook.select(1)
+        elif view == "table":
+            self.notebook.select(2)
 
     def _search(self):
         """Search for text in the JSON data."""
@@ -497,12 +538,22 @@ class JSONViewer(ttk.Frame):
             # Update tree view
             self._populate_tree()
 
+            # Export to CSV if we have table data
+            csv_path = None
+            if self.dataframe is not None and not self.dataframe.empty:
+                csv_path = self._export_to_csv()
+
             # Reset modified state
             self.has_unsaved_changes = False
             self.text.edit_modified(False)
             self._update_ui_state()
 
-            messagebox.showinfo("Saved", f"Changes saved to:\n{self.file_path.name}")
+            # Show save confirmation
+            save_msg = f"Changes saved to:\n{self.file_path.name}"
+            if csv_path:
+                save_msg += f"\n\nCSV exported to:\n{csv_path.name}"
+            messagebox.showinfo("Saved", save_msg)
+
             return True
 
         except Exception as e:
@@ -563,6 +614,281 @@ class JSONViewer(ttk.Frame):
             messagebox.showerror("Save Error", f"Failed to save file: {str(e)}")
             return False
 
+    def _json_to_dataframe(self):
+        """
+        Convert JSON data to pandas DataFrame for table display.
+        Handles nested objects by converting them to JSON strings.
+        """
+        if self.json_data is None:
+            self.dataframe = None
+            self.table_data_source = None
+            return
+
+        try:
+            # If JSON is a list of objects (most common case for tabular data)
+            if isinstance(self.json_data, list):
+                self.dataframe = pd.DataFrame(self.json_data)
+                self.table_data_source = "root"
+
+            # If JSON is a dict, look for arrays to convert
+            elif isinstance(self.json_data, dict):
+                # Find the first array in the dict
+                array_found = False
+                for key, value in self.json_data.items():
+                    if isinstance(value, list) and len(value) > 0:
+                        self.dataframe = pd.DataFrame(value)
+                        self.table_data_source = key
+                        array_found = True
+                        break
+
+                if not array_found:
+                    # If no array, create a single-row DataFrame from the dict
+                    self.dataframe = pd.DataFrame([self.json_data])
+                    self.table_data_source = "root"
+
+            else:
+                # Scalar value - create single cell DataFrame
+                self.dataframe = pd.DataFrame([{"value": self.json_data}])
+                self.table_data_source = "root"
+
+            # Convert nested objects/arrays to JSON strings
+            for col in self.dataframe.columns:
+                self.dataframe[col] = self.dataframe[col].apply(
+                    lambda x: json.dumps(x) if isinstance(x, (dict, list)) else str(x)
+                )
+
+        except Exception as e:
+            messagebox.showwarning("Table Conversion",
+                                 f"Could not convert to table format: {str(e)}\n\n"
+                                 "Table view may not be available.")
+            self.dataframe = None
+            self.table_data_source = None
+
+    def _populate_table(self):
+        """Populate the table view with DataFrame data."""
+        # Clear existing table
+        for item in self.table.get_children():
+            self.table.delete(item)
+
+        # Clear existing columns
+        self.table['columns'] = ()
+
+        if self.dataframe is None or self.dataframe.empty:
+            return
+
+        try:
+            # Get columns
+            columns = list(self.dataframe.columns)
+
+            # Configure tree column (row numbers)
+            self.table.column('#0', width=50, anchor='center')
+            self.table.heading('#0', text='Row')
+
+            # Set up columns
+            self.table['columns'] = columns
+
+            # Configure each column
+            for col in columns:
+                self.table.column(col, width=150, anchor='w')
+                self.table.heading(col, text=str(col))
+
+            # Add rows
+            for idx, row in self.dataframe.iterrows():
+                values = [str(row[col]) for col in columns]
+                self.table.insert('', tk.END, text=str(idx), values=values, tags=(str(idx),))
+
+        except Exception as e:
+            messagebox.showerror("Table Display Error", f"Failed to display table: {str(e)}")
+
+    def _on_table_double_click(self, event):
+        """Handle double-click on table cell to enable editing."""
+        if not self.edit_mode:
+            messagebox.showinfo("Edit Mode", "Please enable Edit mode to modify table data.")
+            return
+
+        # Get the region clicked
+        region = self.table.identify_region(event.x, event.y)
+        if region != "cell":
+            return
+
+        # Get column and row
+        column_id = self.table.identify_column(event.x)
+        row_id = self.table.identify_row(event.y)
+
+        if not row_id or column_id == '#0':  # Skip row number column
+            return
+
+        # Get column index (column_id is like '#1', '#2', etc.)
+        col_index = int(column_id.replace('#', '')) - 1
+
+        # Get cell value
+        values = self.table.item(row_id, 'values')
+        if col_index >= len(values):
+            return
+
+        cell_value = values[col_index]
+
+        # Get cell bounding box
+        bbox = self.table.bbox(row_id, column_id)
+        if not bbox:
+            return
+
+        # Position entry widget over the cell
+        x, y, width, height = bbox
+        self.edit_entry.place(x=x, y=y, width=width, height=height)
+        self.edit_entry.delete(0, tk.END)
+        self.edit_entry.insert(0, cell_value)
+        self.edit_entry.focus_set()
+        self.edit_entry.select_range(0, tk.END)
+
+        # Store current edit context
+        self.current_edit = {
+            'row_id': row_id,
+            'col_index': col_index,
+            'column_id': column_id
+        }
+
+    def _finish_cell_edit(self, event=None):
+        """Finish editing a cell and update the data."""
+        if not hasattr(self, 'current_edit'):
+            self.edit_entry.place_forget()
+            return
+
+        # Get new value
+        new_value = self.edit_entry.get()
+
+        # Get edit context
+        row_id = self.current_edit['row_id']
+        col_index = self.current_edit['col_index']
+
+        # Get current values
+        values = list(self.table.item(row_id, 'values'))
+        old_value = values[col_index]
+
+        # Update value
+        values[col_index] = new_value
+        self.table.item(row_id, values=values)
+
+        # Update DataFrame
+        row_number = int(self.table.item(row_id, 'text'))
+        col_name = list(self.dataframe.columns)[col_index]
+        self.dataframe.at[row_number, col_name] = new_value
+
+        # Mark as modified if value changed
+        if new_value != old_value:
+            if not self.has_unsaved_changes:
+                self.has_unsaved_changes = True
+                self._update_ui_state()
+
+            # Update JSON view in real-time
+            self._update_json_from_dataframe()
+            self._populate_text()
+            self._populate_tree()
+
+        # Hide entry widget
+        self.edit_entry.place_forget()
+        delattr(self, 'current_edit')
+
+    def _cancel_cell_edit(self, event=None):
+        """Cancel cell editing without saving."""
+        self.edit_entry.place_forget()
+        if hasattr(self, 'current_edit'):
+            delattr(self, 'current_edit')
+
+    def _update_json_from_dataframe(self):
+        """Update JSON data from DataFrame after table edits."""
+        if self.dataframe is None:
+            return
+
+        try:
+            # Convert DataFrame back to list of dicts
+            data_list = self.dataframe.to_dict('records')
+
+            # Try to parse JSON strings back to objects
+            for record in data_list:
+                for key, value in record.items():
+                    try:
+                        # Try to parse as JSON
+                        parsed = json.loads(value)
+                        record[key] = parsed
+                    except (json.JSONDecodeError, TypeError):
+                        # Keep as string
+                        record[key] = value
+
+            # Update json_data based on original structure
+            if self.table_data_source == "root":
+                if isinstance(self.json_data, list):
+                    self.json_data = data_list
+                elif isinstance(self.json_data, dict):
+                    if len(data_list) == 1:
+                        self.json_data = data_list[0]
+                    else:
+                        self.json_data = data_list
+            else:
+                # Update the specific array in the dict
+                self.json_data[self.table_data_source] = data_list
+
+        except Exception as e:
+            messagebox.showerror("Update Error", f"Failed to update JSON from table: {str(e)}")
+
+    def _export_to_csv(self):
+        """Export DataFrame to CSV file."""
+        if self.dataframe is None or self.dataframe.empty:
+            messagebox.showwarning("No Data", "No table data to export.")
+            return None
+
+        try:
+            # Determine CSV filename
+            if self.file_path:
+                csv_path = self.file_path.with_suffix('.csv')
+            else:
+                csv_path = Path("exported_data.csv")
+
+            # Export to CSV (all as strings)
+            self.dataframe.to_csv(csv_path, index=False, encoding='utf-8')
+
+            return csv_path
+
+        except Exception as e:
+            messagebox.showerror("CSV Export Error", f"Failed to export CSV: {str(e)}")
+            return None
+
+    def _export_json_from_dataframe(self):
+        """
+        Export DataFrame back to JSON file.
+        Creates a new JSON file alongside the original.
+        """
+        if self.dataframe is None or self.dataframe.empty:
+            messagebox.showwarning("No Data", "No table data to export.")
+            return None
+
+        try:
+            # Update JSON from DataFrame first
+            self._update_json_from_dataframe()
+
+            # Determine JSON filename
+            if self.file_path:
+                json_export_path = self.file_path
+            else:
+                json_export_path = Path("exported_data.json")
+
+            # Create backup first
+            if json_export_path.exists():
+                backup_path = self._create_backup(json_export_path)
+                if backup_path:
+                    messagebox.showinfo("Backup Created",
+                                      f"Original backed up to:\n{backup_path.name}")
+
+            # Export to JSON
+            with open(json_export_path, 'w', encoding='utf-8') as f:
+                json.dump(self.json_data, f, indent=2, ensure_ascii=False)
+
+            return json_export_path
+
+        except Exception as e:
+            messagebox.showerror("JSON Export Error", f"Failed to export JSON: {str(e)}")
+            return None
+
     def clear(self):
         """Clear the current JSON data."""
         # Check for unsaved changes
@@ -581,6 +907,8 @@ class JSONViewer(ttk.Frame):
         self.file_path = None
         self.has_unsaved_changes = False
         self.edit_mode = False
+        self.dataframe = None
+        self.table_data_source = None
 
         # Clear tree
         for item in self.tree.get_children():
@@ -590,6 +918,11 @@ class JSONViewer(ttk.Frame):
         self.text.config(state=tk.NORMAL)
         self.text.delete(1.0, tk.END)
         self.text.config(state=tk.DISABLED)
+
+        # Clear table
+        for item in self.table.get_children():
+            self.table.delete(item)
+        self.table['columns'] = ()
 
         self._update_ui_state()
         return True
