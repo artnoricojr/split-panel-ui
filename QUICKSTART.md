@@ -53,6 +53,9 @@ Or use **"Load Both"** to load matching files automatically!
 - Switch between **Tree View** and **Raw JSON**
 - Click nodes to expand/collapse in tree view
 - Use **Search** to find specific content
+- Click **Edit** button to modify JSON data
+- Press **Ctrl+S** to save changes
+- **Automatic backup** created before every save
 
 ## Example Usage
 
@@ -80,6 +83,7 @@ app.run()
 | `Ctrl+P` | Open PDF file |
 | `Ctrl+J` | Open JSON file |
 | `Ctrl+B` | Open both files |
+| `Ctrl+S` | Save JSON changes |
 | `Ctrl+L` | Clear all |
 | `Ctrl+Q` | Quit |
 
@@ -107,6 +111,20 @@ Compare what your extraction tool produced (JSON) against the source (PDF) to id
 - Missing content
 - Incorrect parsing
 - Formatting issues
+
+### 4. Editing Extracted Data
+
+Fix errors directly in the viewer:
+
+1. **Load your files** (PDF + JSON)
+2. **Spot an error** while comparing
+3. **Click "Edit"** button in JSON viewer
+4. **Make corrections** in the text view
+5. **Press Ctrl+S** to save
+6. **Automatic backup** is created (e.g., `data_backup_20240115_143022.json`)
+7. **Validation** ensures JSON is still valid
+
+See [EDITING_GUIDE.md](EDITING_GUIDE.md) for detailed editing instructions.
 
 ## Tips
 

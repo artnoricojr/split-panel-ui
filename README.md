@@ -15,6 +15,10 @@ A modular Python package that provides a split-screen interface for viewing PDF 
   - Raw JSON view with syntax highlighting
   - Search functionality
   - Expandable/collapsible nodes
+  - **Edit mode** for modifying JSON data
+  - **Auto-backup** before saving changes
+  - JSON validation before saving
+  - Save and Save As functionality
 - **User-Friendly**:
   - File browser dialogs
   - Keyboard shortcuts
@@ -88,6 +92,7 @@ app.run()
 - `Ctrl+J` - Open JSON file
 - `Ctrl+B` - Open both files (with auto-detection)
 - `Ctrl+L` - Clear all loaded files
+- `Ctrl+S` - Save JSON changes (when in edit mode)
 - `Ctrl+Q` - Quit application
 
 ## Package Structure
@@ -149,6 +154,10 @@ json_viewer.load_json("data.json")
 - Raw JSON view with syntax highlighting
 - Search functionality
 - Tabbed interface for switching views
+- Edit mode for modifying JSON
+- Automatic backup creation before saving
+- Real-time JSON validation
+- Unsaved changes indicator
 
 ### SplitPanelApp
 
@@ -188,10 +197,21 @@ app.run()
    - Use search to find specific content
    - Switch between tree and raw JSON views
 
-4. **Verify accuracy**:
+4. **Edit JSON (if needed)**:
+   - Click the "Edit" button in the JSON viewer
+   - Modify the JSON content directly in the text view
+   - The app will show a "● Modified" indicator
+   - Press `Ctrl+S` or click "Save" to save changes
+   - **Automatic backup** is created before saving (filename_backup_YYYYMMDD_HHMMSS.json)
+   - JSON is validated before saving to prevent errors
+
+5. **Verify accuracy**:
    - Compare PDF content with extracted JSON data
    - Use zoom to examine PDF details
    - Expand JSON nodes to check nested data
+   - Make corrections directly in edit mode
+
+> **📝 Editing JSON Files:** The viewer includes full editing capabilities with automatic backups. See [EDITING_GUIDE.md](EDITING_GUIDE.md) for detailed instructions on editing, saving, and managing backups.
 
 ## Creating Example Files
 

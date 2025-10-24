@@ -1,11 +1,13 @@
 """
-JSON Viewer Component - Displays JSON files in a tree/text view.
+JSON Viewer Component - Displays JSON files in a tree/text view with editing capabilities.
 """
 
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk, messagebox, filedialog
 import json
 from pathlib import Path
+from datetime import datetime
+import shutil
 
 
 class JSONViewer(ttk.Frame):
@@ -23,6 +25,8 @@ class JSONViewer(ttk.Frame):
 
         self.json_data = None
         self.file_path = None
+        self.has_unsaved_changes = False
+        self.edit_mode = False
 
         self._setup_ui()
 
@@ -32,7 +36,11 @@ class JSONViewer(ttk.Frame):
         title_frame = ttk.Frame(self)
         title_frame.pack(fill=tk.X, padx=5, pady=5)
 
-        ttk.Label(title_frame, text="JSON Viewer", font=("Arial", 12, "bold")).pack(side=tk.LEFT)
+        self.title_label = ttk.Label(title_frame, text="JSON Viewer", font=("Arial", 12, "bold"))
+        self.title_label.pack(side=tk.LEFT)
+
+        self.modified_label = ttk.Label(title_frame, text="", foreground="red", font=("Arial", 10, "bold"))
+        self.modified_label.pack(side=tk.LEFT, padx=5)
 
         # View mode selector
         control_frame = ttk.Frame(self)
@@ -56,6 +64,18 @@ class JSONViewer(ttk.Frame):
         self.search_entry.bind('<Return>', lambda e: self._search())
 
         ttk.Button(control_frame, text="Find", command=self._search).pack(side=tk.LEFT, padx=2)
+
+        # Edit and save controls
+        ttk.Separator(control_frame, orient=tk.VERTICAL).pack(side=tk.LEFT, padx=10, fill=tk.Y)
+
+        self.edit_button = ttk.Button(control_frame, text="✏️ Edit", command=self._toggle_edit_mode)
+        self.edit_button.pack(side=tk.LEFT, padx=2)
+
+        self.save_button = ttk.Button(control_frame, text="💾 Save", command=self._save, state=tk.DISABLED)
+        self.save_button.pack(side=tk.LEFT, padx=2)
+
+        self.save_as_button = ttk.Button(control_frame, text="Save As...", command=self._save_as, state=tk.DISABLED)
+        self.save_as_button.pack(side=tk.LEFT, padx=2)
 
         # Notebook for different views
         self.notebook = ttk.Notebook(self)
@@ -114,6 +134,13 @@ class JSONViewer(ttk.Frame):
         self.text.tag_configure("null", foreground="#999999")
         self.text.tag_configure("search_highlight", background="#FFFF00")
 
+        # Track text changes
+        self.text.bind('<<Modified>>', self._on_text_modified)
+
+        # Keyboard shortcuts
+        self.text.bind('<Control-s>', lambda e: self._save())
+        self.text.bind('<Control-S>', lambda e: self._save())
+
         # Set default view
         self.notebook.select(0)
 
@@ -142,6 +169,11 @@ class JSONViewer(ttk.Frame):
             # Update displays
             self._populate_tree()
             self._populate_text()
+
+            # Reset edit mode and unsaved changes
+            self.has_unsaved_changes = False
+            self.edit_mode = False
+            self._update_ui_state()
 
             return True
 
@@ -208,8 +240,14 @@ class JSONViewer(ttk.Frame):
         # Apply basic syntax highlighting
         self._apply_syntax_highlighting()
 
-        # Make read-only
-        self.text.config(state=tk.NORMAL)
+        # Set to read-only or editable based on edit mode
+        if self.edit_mode:
+            self.text.config(state=tk.NORMAL)
+        else:
+            self.text.config(state=tk.DISABLED)
+
+        # Reset modified flag after initial population
+        self.text.edit_modified(False)
 
     def _apply_syntax_highlighting(self):
         """Apply basic syntax highlighting to JSON text."""
@@ -312,14 +350,246 @@ class JSONViewer(ttk.Frame):
 
         return found
 
+    def _toggle_edit_mode(self):
+        """Toggle between view and edit modes."""
+        if self.edit_mode:
+            # Switching to view mode - check for unsaved changes
+            if self.has_unsaved_changes:
+                response = messagebox.askyesnocancel(
+                    "Unsaved Changes",
+                    "You have unsaved changes. Do you want to save before switching to view mode?"
+                )
+                if response is None:  # Cancel
+                    return
+                elif response:  # Yes - save
+                    if not self._save():
+                        return  # Don't switch if save failed
+
+            self.edit_mode = False
+            self.edit_button.config(text="✏️ Edit")
+            self.text.config(state=tk.DISABLED)
+        else:
+            # Switching to edit mode
+            if not self.file_path:
+                messagebox.showwarning("No File", "Please load a JSON file first.")
+                return
+
+            self.edit_mode = True
+            self.edit_button.config(text="👁️ View")
+            self.text.config(state=tk.NORMAL)
+
+        self._update_ui_state()
+
+    def _update_ui_state(self):
+        """Update UI elements based on current state."""
+        # Update modified indicator
+        if self.has_unsaved_changes:
+            self.modified_label.config(text="● Modified")
+        else:
+            self.modified_label.config(text="")
+
+        # Update save buttons
+        if self.edit_mode and self.file_path:
+            self.save_button.config(state=tk.NORMAL)
+            self.save_as_button.config(state=tk.NORMAL)
+        else:
+            self.save_button.config(state=tk.DISABLED)
+            self.save_as_button.config(state=tk.DISABLED)
+
+    def _on_text_modified(self, event=None):
+        """Handle text modification events."""
+        if self.text.edit_modified() and self.edit_mode:
+            if not self.has_unsaved_changes:
+                self.has_unsaved_changes = True
+                self._update_ui_state()
+
+    def _create_backup(self, file_path):
+        """
+        Create a backup of the original file.
+
+        Args:
+            file_path: Path to the file to backup
+
+        Returns:
+            Path: Path to the backup file, or None if backup failed
+        """
+        try:
+            file_path = Path(file_path)
+            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            backup_path = file_path.parent / f"{file_path.stem}_backup_{timestamp}{file_path.suffix}"
+
+            shutil.copy2(file_path, backup_path)
+            return backup_path
+
+        except Exception as e:
+            messagebox.showerror("Backup Error", f"Failed to create backup: {str(e)}")
+            return None
+
+    def _validate_json(self, text):
+        """
+        Validate JSON text.
+
+        Args:
+            text: JSON text to validate
+
+        Returns:
+            tuple: (is_valid, data_or_error)
+        """
+        try:
+            data = json.loads(text)
+            return True, data
+        except json.JSONDecodeError as e:
+            return False, str(e)
+
+    def _save(self):
+        """
+        Save changes to the current file.
+
+        Returns:
+            bool: True if save was successful, False otherwise
+        """
+        if not self.file_path:
+            messagebox.showwarning("No File", "No file is currently loaded.")
+            return False
+
+        if not self.edit_mode:
+            messagebox.showinfo("Not in Edit Mode", "Switch to edit mode to make changes.")
+            return False
+
+        # Get text content
+        content = self.text.get(1.0, tk.END).strip()
+
+        # Validate JSON
+        is_valid, result = self._validate_json(content)
+        if not is_valid:
+            response = messagebox.askyesno(
+                "Invalid JSON",
+                f"The JSON is invalid:\n\n{result}\n\nDo you want to continue editing?",
+                icon=messagebox.ERROR
+            )
+            return False
+
+        # Create backup
+        backup_path = self._create_backup(self.file_path)
+        if not backup_path:
+            response = messagebox.askyesno(
+                "Backup Failed",
+                "Failed to create backup. Do you want to save anyway?"
+            )
+            if not response:
+                return False
+        else:
+            # Show backup confirmation
+            messagebox.showinfo(
+                "Backup Created",
+                f"Backup saved to:\n{backup_path.name}",
+                parent=self.winfo_toplevel()
+            )
+
+        # Save to file
+        try:
+            with open(self.file_path, 'w', encoding='utf-8') as f:
+                json.dump(result, f, indent=2, ensure_ascii=False)
+
+            # Update internal data
+            self.json_data = result
+
+            # Update tree view
+            self._populate_tree()
+
+            # Reset modified state
+            self.has_unsaved_changes = False
+            self.text.edit_modified(False)
+            self._update_ui_state()
+
+            messagebox.showinfo("Saved", f"Changes saved to:\n{self.file_path.name}")
+            return True
+
+        except Exception as e:
+            messagebox.showerror("Save Error", f"Failed to save file: {str(e)}")
+            return False
+
+    def _save_as(self):
+        """Save the JSON to a new file."""
+        if not self.edit_mode:
+            messagebox.showinfo("Not in Edit Mode", "Switch to edit mode to make changes.")
+            return False
+
+        # Get text content
+        content = self.text.get(1.0, tk.END).strip()
+
+        # Validate JSON
+        is_valid, result = self._validate_json(content)
+        if not is_valid:
+            messagebox.showerror("Invalid JSON", f"The JSON is invalid:\n\n{result}")
+            return False
+
+        # Ask for new file path
+        initial_dir = self.file_path.parent if self.file_path else Path.home()
+        initial_file = f"{self.file_path.stem}_edited{self.file_path.suffix}" if self.file_path else "edited.json"
+
+        new_file_path = filedialog.asksaveasfilename(
+            title="Save JSON As",
+            initialdir=initial_dir,
+            initialfile=initial_file,
+            defaultextension=".json",
+            filetypes=[("JSON Files", "*.json"), ("All Files", "*.*")]
+        )
+
+        if not new_file_path:
+            return False
+
+        # Save to new file
+        try:
+            with open(new_file_path, 'w', encoding='utf-8') as f:
+                json.dump(result, f, indent=2, ensure_ascii=False)
+
+            # Update current file path and data
+            self.file_path = Path(new_file_path)
+            self.json_data = result
+
+            # Update tree view
+            self._populate_tree()
+
+            # Reset modified state
+            self.has_unsaved_changes = False
+            self.text.edit_modified(False)
+            self._update_ui_state()
+
+            messagebox.showinfo("Saved", f"File saved as:\n{self.file_path.name}")
+            return True
+
+        except Exception as e:
+            messagebox.showerror("Save Error", f"Failed to save file: {str(e)}")
+            return False
+
     def clear(self):
         """Clear the current JSON data."""
+        # Check for unsaved changes
+        if self.has_unsaved_changes:
+            response = messagebox.askyesnocancel(
+                "Unsaved Changes",
+                "You have unsaved changes. Do you want to save before clearing?"
+            )
+            if response is None:  # Cancel
+                return False
+            elif response:  # Yes - save
+                if not self._save():
+                    return False
+
         self.json_data = None
         self.file_path = None
+        self.has_unsaved_changes = False
+        self.edit_mode = False
 
         # Clear tree
         for item in self.tree.get_children():
             self.tree.delete(item)
 
         # Clear text
+        self.text.config(state=tk.NORMAL)
         self.text.delete(1.0, tk.END)
+        self.text.config(state=tk.DISABLED)
+
+        self._update_ui_state()
+        return True
